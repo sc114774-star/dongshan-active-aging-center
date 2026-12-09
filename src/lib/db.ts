@@ -46,7 +46,7 @@ export async function listAllCourses(): Promise<DbCourse[]> {
   if (!hasSupabaseConfig()) return [];
   const { data, error } = await supabase
     .from("events")
-    .select("id,title,date,community_id")
+    .select("id,title,date,community_id,location")
     .order("date", { ascending: false });
   if (error) throw error;
   return (data ?? []) as DbCourse[];

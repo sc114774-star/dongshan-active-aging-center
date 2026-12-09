@@ -81,6 +81,28 @@ export async function setPhotoEvent(id: string, eventId: string | null, caption?
   if (error) throw error;
 }
 
+// ── 批次操作（一次 SQL，不逐張送出）──
+export async function setPhotosApproved(ids: string[], approved: boolean) {
+  if (ids.length === 0) return;
+  const { error } = await supabase.from("photos").update({ is_approved: approved }).in("id", ids);
+  if (error) throw error;
+}
+
+export async function setPhotosEvent(ids: string[], eventId: string | null, caption?: string | null) {
+  if (ids.length === 0) return;
+  const patch: { event_id: string | null; caption?: string | null } = { event_id: eventId };
+  if (caption !== undefined) patch.caption = caption;
+  const { error } = await supabase.from("photos").update(patch).in("id", ids);
+  if (error) throw error;
+}
+
+export async function deletePhotos(photos: { id: string; image_url: string }[]) {
+  if (photos.length === 0) return;
+  const { error } = await supabase.from("photos").delete().in("id", photos.map((p) => p.id));
+  if (error) throw error;
+  await Promise.all(photos.map((p) => removeStorageFile(p.image_url).catch(() => undefined)));
+}
+
 // 刪除資料列，並一併刪除 Storage 內的圖片檔
 export async function deletePhoto(photo: { id: string; image_url: string }) {
   const { error } = await supabase.from("photos").delete().eq("id", photo.id);

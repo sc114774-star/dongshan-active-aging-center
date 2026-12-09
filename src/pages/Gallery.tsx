@@ -1,68 +1,78 @@
 import { useEffect, useMemo, useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { CalendarDays, Images, MapPin } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { listAllCourses, listPhotos } from "@/lib/db";
 import type { DbCourse, DbPhoto } from "@/lib/types";
 import { useAuth } from "@/lib/auth";
+import { buildAlbums, formatYmdZh, type Album } from "@/lib/albums";
 import CommunityTabs from "@/components/CommunityTabs";
-import { cn } from "@/lib/utils";
+import PhotoViewer from "@/components/PhotoViewer";
 import MascotSticker from "@/components/MascotSticker";
 
-function Masonry({ photos, onOpen, label }: { photos: DbPhoto[]; onOpen: (p: DbPhoto) => void; label: (p: DbPhoto) => string }) {
+const ALL = "all";
+const NONE = "none";
+
+function AlbumCard({ album, communityName, onOpen }: { album: Album; communityName: string; onOpen: () => void }) {
+  const cover = album.photos[0];
   return (
-    <div className="columns-1 gap-4 [column-fill:_balance] sm:columns-2 lg:columns-3">
-      {photos.map((p) => (
-        <button
-          key={p.id}
-          type="button"
-          className="group mb-4 block w-full break-inside-avoid overflow-hidden rounded-4xl border border-border bg-card shadow-sm outline-none ring-ring/50 focus-visible:ring-2"
-          onClick={() => onOpen(p)}
-        >
-          <img
-            src={p.image_url}
-            alt={label(p)}
-            loading="lazy"
-            className="h-auto w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-          />
-          <div className="flex items-center justify-between gap-3 p-3">
-            <div className="line-clamp-1 text-left text-sm font-semibold">
-              {label(p)}
-            </div>
-            <Badge variant="secondary" className="rounded-full">
-              點擊放大
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`開啟相簿：${album.title}，共 ${album.photos.length} 張照片`}
+      className="group flex w-full flex-col overflow-hidden rounded-4xl border border-border bg-card text-left shadow-sm outline-none ring-ring/50 transition hover:shadow-md focus-visible:ring-2"
+    >
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-secondary/40">
+        <img
+          src={cover.image_url}
+          alt={album.title}
+          loading="lazy"
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        />
+        <div className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-background/95 px-3 py-1.5 text-base font-black shadow">
+          <Images className="h-5 w-5 text-primary" />
+          共 {album.photos.length} 張
+        </div>
+      </div>
+      <div className="space-y-3 p-5">
+        <div className="line-clamp-2 text-2xl font-black leading-snug">{album.title}</div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-lg text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <CalendarDays className="h-5 w-5" />
+            {formatYmdZh(album.date)}
+          </span>
+          {communityName && (
+            <Badge variant="secondary" className="rounded-full px-3 py-1 text-base">
+              <MapPin className="mr-1 h-4 w-4" />
+              {communityName}
             </Badge>
-          </div>
-        </button>
-      ))}
-    </div>
+          )}
+        </div>
+      </div>
+    </button>
   );
 }
 
 export default function Gallery() {
-  const { communities } = useAuth();
+  const { communities, communityName } = useAuth();
   const [photos, setPhotos] = useState<DbPhoto[] | null>(null);
   const [courses, setCourses] = useState<DbCourse[]>([]);
-  const [tab, setTab] = useState<string | null>(null);
-  const [courseFilter, setCourseFilter] = useState<string>("all");
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState<DbPhoto | null>(null);
+  const [tab, setTab] = useState<string>(ALL);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [index, setIndex] = useState(0);
 
   const hasSupabase = useMemo(
     () => Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY),
-    []
+    [],
   );
 
   useEffect(() => {
     let mounted = true;
     listPhotos()
-      .then((rows) => {
-        if (mounted) setPhotos(rows);
-      })
-      .catch(() => {
-        if (mounted) setPhotos([]);
-      });
+      .then((rows) => mounted && setPhotos(rows))
+      .catch(() => mounted && setPhotos([]));
     listAllCourses()
       .then((rows) => mounted && setCourses(rows))
       .catch(() => undefined);
@@ -72,48 +82,40 @@ export default function Gallery() {
   }, []);
 
   // 只顯示已核准的照片（待審核照片不公開）
-  const approved = useMemo(() => (photos ?? []).filter((p) => p.is_approved !== false), [photos]);
-  const courseTitle = (id?: string | null) => courses.find((c) => c.id === id)?.title ?? "";
-  const label = (p: DbPhoto) => p.caption || courseTitle(p.event_id) || "活動花絮";
-
-  const tabs = useMemo(() => {
-    const list = communities.map((c) => ({ id: c.id, name: c.name, count: approved.filter((p) => p.community_id === c.id).length }));
-    const orphan = approved.filter((p) => !p.community_id || !communities.some((c) => c.id === p.community_id));
-    if (orphan.length) list.push({ id: "none", name: "其他", count: orphan.length });
-    return list;
-  }, [communities, approved]);
-
-  const activeTab = tab ?? tabs.find((t) => (t.count ?? 0) > 0)?.id ?? tabs[0]?.id ?? "none";
-  const inTab = useMemo(
+  const albums = useMemo(
     () =>
-      approved.filter((p) =>
-        activeTab === "none" ? !p.community_id || !communities.some((c) => c.id === p.community_id) : p.community_id === activeTab
+      buildAlbums(
+        (photos ?? []).filter((p) => p.is_approved !== false),
+        courses,
       ),
-    [approved, activeTab, communities]
+    [photos, courses],
   );
 
-  // 課程篩選標籤：只列出這個社區有照片的課程
-  const courseChips = useMemo(() => {
-    const m = new Map<string, number>();
-    let none = 0;
-    for (const p of inTab) {
-      if (p.event_id) m.set(p.event_id, (m.get(p.event_id) ?? 0) + 1);
-      else none += 1;
+  const knownCommunity = (id: string | null) => Boolean(id && communities.some((c) => c.id === id));
+
+  // 據點分類：自動隱藏照片數為 0 的據點
+  const tabs = useMemo(() => {
+    const photoCount = (pred: (a: Album) => boolean) =>
+      albums.filter(pred).reduce((sum, a) => sum + a.photos.length, 0);
+    const list = [{ id: ALL, name: "全部據點", count: photoCount(() => true) }];
+    for (const c of communities) {
+      list.push({ id: c.id, name: c.name, count: photoCount((a) => a.communityId === c.id) });
     }
-    const chips = [{ id: "all", name: "全部課程", count: inTab.length }];
-    for (const [id, count] of m) chips.push({ id, name: courseTitle(id) || "未命名課程", count });
-    if (none) chips.push({ id: "none", name: "未分類", count: none });
-    return chips;
+    list.push({ id: NONE, name: "其他", count: photoCount((a) => !knownCommunity(a.communityId)) });
+    return list.filter((t) => t.count > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inTab, courses]);
+  }, [albums, communities]);
 
-  const shown = inTab.filter((p) =>
-    courseFilter === "all" ? true : courseFilter === "none" ? !p.event_id : p.event_id === courseFilter
+  const activeTab = tabs.some((t) => t.id === tab) ? tab : ALL;
+  const shown = albums.filter((a) =>
+    activeTab === ALL ? true : activeTab === NONE ? !knownCommunity(a.communityId) : a.communityId === activeTab,
   );
 
-  function openPhoto(p: DbPhoto) {
-    setActive(p);
-    setOpen(true);
+  const openAlbum = albums.find((a) => a.key === openKey) ?? null;
+
+  function open(album: Album) {
+    setIndex(0);
+    setOpenKey(album.key);
   }
 
   return (
@@ -121,13 +123,11 @@ export default function Gallery() {
       <div className="grid gap-4 rounded-4xl border border-border bg-card p-5 shadow-sm sm:grid-cols-[1fr_auto] sm:items-center sm:p-6">
         <div className="min-w-0">
           <div className="text-3xl font-black sm:text-4xl">活動花絮</div>
-          <div className="mt-2 max-w-2xl text-base leading-7 text-muted-foreground">
-            先選社區，再選課程，點擊照片可放大觀看。
+          <div className="mt-2 max-w-2xl text-lg leading-8 text-muted-foreground">
+            每一張卡片是一場活動的相簿，點一下就能左右翻看所有照片。
           </div>
           {!hasSupabase && (
-            <div className="mt-2 text-sm text-muted-foreground">
-              目前顯示示範資料（尚未設定 Supabase）。
-            </div>
+            <div className="mt-2 text-base text-muted-foreground">目前顯示示範資料（尚未設定 Supabase）。</div>
           )}
         </div>
         <div className="justify-self-center rounded-[2rem] bg-secondary/45 p-3 sm:justify-self-end">
@@ -135,61 +135,52 @@ export default function Gallery() {
         </div>
       </div>
 
-      <Card className="rounded-4xl border-border bg-card p-4 shadow-sm">
+      <Card className="rounded-4xl border-border bg-card p-4 shadow-sm sm:p-5">
         {photos === null ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className={cn("h-48 w-full rounded-4xl", i % 2 ? "h-64" : "")} />
+              <Skeleton key={i} className="h-72 w-full rounded-4xl" />
             ))}
           </div>
-        ) : approved.length === 0 ? (
-          <div className="rounded-3xl bg-muted p-6 text-sm text-muted-foreground">
-            目前還沒有照片。請到 /admin 後台上傳活動花絮。
-          </div>
+        ) : albums.length === 0 ? (
+          <div className="rounded-3xl bg-muted p-6 text-lg text-muted-foreground">目前還沒有照片，請稍後再來看看。</div>
         ) : (
-          <div className="space-y-4">
-            <CommunityTabs
-              tabs={tabs}
-              active={activeTab}
-              onChange={(id) => {
-                setTab(id);
-                setCourseFilter("all");
-              }}
-            />
-            <div className="flex flex-wrap gap-2">
-              {courseChips.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setCourseFilter(c.id)}
-                  className={cn(
-                    "rounded-full border px-4 py-2 text-sm font-bold transition",
-                    courseFilter === c.id ? "border-primary bg-primary/15 text-foreground" : "border-border bg-background hover:bg-secondary/60"
-                  )}
-                >
-                  {c.name}
-                  <span className="ml-1.5 text-muted-foreground">{c.count}</span>
-                </button>
+          <div className="space-y-5">
+            <CommunityTabs tabs={tabs} active={activeTab} onChange={setTab} />
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {shown.map((album) => (
+                <AlbumCard
+                  key={album.key}
+                  album={album}
+                  communityName={communityName(album.communityId)}
+                  onOpen={() => open(album)}
+                />
               ))}
             </div>
-            {shown.length === 0 ? (
-              <div className="rounded-3xl bg-muted p-6 text-sm text-muted-foreground">這個社區目前還沒有照片。</div>
-            ) : (
-              <Masonry photos={shown} onOpen={openPhoto} label={label} />
-            )}
           </div>
         )}
       </Card>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-4xl rounded-4xl">
-          <DialogHeader>
-            <DialogTitle className="text-left">{active ? label(active) : "活動花絮"}</DialogTitle>
-          </DialogHeader>
-          {active && (
-            <div className="overflow-hidden rounded-3xl border border-border bg-card">
-              <img src={active.image_url} alt={label(active)} className="h-auto w-full" />
-            </div>
+      <Dialog open={Boolean(openAlbum)} onOpenChange={(o) => !o && setOpenKey(null)}>
+        <DialogContent className="max-h-[94vh] max-w-5xl overflow-y-auto rounded-4xl p-4 sm:p-6">
+          {openAlbum && (
+            <>
+              <DialogHeader className="pr-8 text-left">
+                <DialogTitle className="text-2xl font-black leading-snug sm:text-3xl">{openAlbum.title}</DialogTitle>
+                <DialogDescription className="text-lg">
+                  {formatYmdZh(openAlbum.date)}
+                  {communityName(openAlbum.communityId) && `・${communityName(openAlbum.communityId)}`}・共{" "}
+                  {openAlbum.photos.length} 張
+                </DialogDescription>
+              </DialogHeader>
+              <PhotoViewer
+                images={openAlbum.photos.map((p) => ({ src: p.image_url, alt: p.caption || openAlbum.title }))}
+                index={index}
+                onIndexChange={setIndex}
+                enableKeys
+                className="h-[62vh] rounded-3xl border border-border"
+              />
+            </>
           )}
         </DialogContent>
       </Dialog>

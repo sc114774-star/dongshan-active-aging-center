@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 export type TabItem = { id: string; name: string; count?: number };
 
-// 社區分頁列：手機可橫向捲動，字大、點擊範圍大（長輩友善）
+// 據點分類列：自然換行排列（不出現橫向捲軸），字大、點擊範圍大（長輩友善）
 export default function CommunityTabs({
   tabs,
   active,
@@ -13,7 +13,7 @@ export default function CommunityTabs({
   onChange: (id: string) => void;
 }) {
   return (
-    <div role="tablist" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+    <div role="tablist" className="flex flex-wrap gap-2">
       {tabs.map((t) => {
         const on = t.id === active;
         return (
@@ -24,7 +24,7 @@ export default function CommunityTabs({
             type="button"
             onClick={() => onChange(t.id)}
             className={cn(
-              "h-12 shrink-0 rounded-full border px-5 text-base font-black transition outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+              "min-h-12 rounded-full border px-5 text-base font-black transition outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
               on ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card hover:bg-secondary/60"
             )}
           >

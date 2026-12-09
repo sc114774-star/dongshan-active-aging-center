@@ -49,4 +49,5 @@ export type DbCourse = {
   title: string;
   date: string;
   community_id: string | null;
+  location?: string | null;
 };

@@ -9,3 +9,11 @@ export const SCHOOL_YEARS = [
   "115學年度",
   "116學年度",
 ] as const;
+
+// 「介紹」頁上半部顯示的中心基本資訊（留空的欄位不會顯示，例如 serviceHours）
+export const CENTER_INFO = {
+  host: "青山國民小學",
+  phone: "(06)6861041",
+  address: "733 臺南市東山區青山里16號",
+  serviceHours: "", // 例如「週一至週五 08:30–16:30」，填入後會自動顯示在介紹頁
+} as const;

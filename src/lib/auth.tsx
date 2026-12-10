@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 
-export type Community = { id: string; name: string; slug: string; login_email: string; is_active?: boolean; display_order?: number };
+export type Community = { id: string; name: string; slug: string; login_email: string; is_active?: boolean; display_order?: number; address?: string | null };
 export type Profile = {
   id: string;
   role: "admin" | "community";

@@ -1,5 +1,25 @@
 import { MapPin, Phone, School } from "lucide-react";
 
+const FACEBOOK_URL = "https://www.facebook.com/profile.php?id=61592317214316";
+
+// lucide-react 新版已移除品牌圖示，這裡用同風格（線條、currentColor）的 SVG
+function FacebookIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+    </svg>
+  );
+}
+
 export default function SiteFooter() {
   return (
     <footer className="border-t border-border/70 bg-background/70">
@@ -23,6 +43,17 @@ export default function SiteFooter() {
             <div className="flex items-start gap-2">
               <School className="mt-0.5 h-4 w-4 text-primary" />
               <span>承辦單位：青山國民小學</span>
+            </div>
+            <div className="flex items-start gap-2">
+              <FacebookIcon className="mt-0.5 h-4 w-4 text-primary" />
+              <a
+                href={FACEBOOK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-4 transition-colors hover:text-primary focus-visible:text-primary"
+              >
+                Facebook 粉絲專頁
+              </a>
             </div>
           </div>
         </div>

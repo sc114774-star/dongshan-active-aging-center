@@ -13,6 +13,7 @@ import { errMsg } from "@/lib/errors";
 export default function SitesAdmin() {
   const [sites, setSites] = useState<Community[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
+  const [addresses, setAddresses] = useState<Record<string, string>>({});
   const [newName, setNewName] = useState("");
   const [newSlug, setNewSlug] = useState("");
   const [newPw, setNewPw] = useState("2026");
@@ -24,6 +25,7 @@ export default function SitesAdmin() {
     const rows = (data ?? []) as Community[];
     setSites(rows);
     setNames(Object.fromEntries(rows.map((r) => [r.id, r.name])));
+    setAddresses(Object.fromEntries(rows.map((r) => [r.id, r.address ?? ""])));
   }
   useEffect(() => {
     refresh().catch(() => toast.error("讀取據點失敗"));
@@ -37,6 +39,15 @@ export default function SitesAdmin() {
     const { error } = await supabase.from("communities").update({ name }).eq("id", s.id);
     if (error) return fail(error);
     toast.success("已更新名稱");
+    await refresh();
+  }
+
+  async function saveAddress(s: Community) {
+    const address = (addresses[s.id] ?? "").trim();
+    if (address === (s.address ?? "")) return;
+    const { error } = await supabase.from("communities").update({ address: address || null }).eq("id", s.id);
+    if (error) return fail(error);
+    toast.success(address ? "已更新地址" : "已清除地址");
     await refresh();
   }
 
@@ -97,6 +108,15 @@ export default function SitesAdmin() {
                 <Button size="icon" variant="outline" className="rounded-full" title="儲存名稱" onClick={() => rename(s)}><Save className="h-4 w-4" /></Button>
                 <Button size="icon" variant="outline" className="rounded-full" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp className="h-4 w-4" /></Button>
                 <Button size="icon" variant="outline" className="rounded-full" disabled={i === sites.length - 1} onClick={() => move(i, 1)}><ArrowDown className="h-4 w-4" /></Button>
+              </div>
+              <div className="mt-2 flex items-center gap-2">
+                <Input
+                  className="flex-1"
+                  placeholder="據點地址（填寫後，前台會出現「開啟 Google 地圖導航」按鈕）"
+                  value={addresses[s.id] ?? ""}
+                  onChange={(e) => setAddresses({ ...addresses, [s.id]: e.target.value })}
+                />
+                <Button size="icon" variant="outline" className="rounded-full" title="儲存地址" onClick={() => saveAddress(s)}><Save className="h-4 w-4" /></Button>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <Badge variant={s.is_active === false ? "destructive" : "secondary"} className="rounded-full">{s.is_active === false ? "已停用" : "使用中"}</Badge>

@@ -2,9 +2,8 @@ import { useEffect, useState } from "react";
 import { Images, Landmark, MapPin, Navigation } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getAboutPage, listAllCourses, listIntroImages } from "@/lib/db";
-import type { DbCourse, DbIntroImage } from "@/lib/types";
-import { useAuth } from "@/lib/auth";
+import { getAboutPage, listIntroImages, listSites } from "@/lib/db";
+import type { DbIntroImage, DbSite } from "@/lib/types";
 import PhotoViewer from "@/components/PhotoViewer";
 import { cn } from "@/lib/utils";
 
@@ -30,13 +29,11 @@ type Site = {
   images: DbIntroImage[];
   description: string;
   address: string;
-  venues: string[];
 };
 
 function SiteCard({ site, onOpen }: { site: Site; onOpen: () => void }) {
   const cover = site.images[0];
-  const interactive =
-    site.images.length > 0 || site.venues.length > 0 || Boolean(site.description) || Boolean(site.address);
+  const interactive = site.images.length > 0 || Boolean(site.description) || Boolean(site.address);
 
   const body = (
     <>
@@ -67,12 +64,6 @@ function SiteCard({ site, onOpen }: { site: Site; onOpen: () => void }) {
             <span>{site.address}</span>
           </div>
         )}
-        {site.venues.length > 0 && (
-          <div className="flex items-start gap-2 text-lg leading-8">
-            <MapPin className="mt-1.5 h-5 w-5 shrink-0 text-primary" />
-            <span>上課地點：{site.venues.join("、")}</span>
-          </div>
-        )}
       </div>
     </>
   );
@@ -94,10 +85,9 @@ function SiteCard({ site, onOpen }: { site: Site; onOpen: () => void }) {
 }
 
 export default function Intro() {
-  const { communities } = useAuth();
   const [about, setAbout] = useState<{ title: string; content: string } | null>(null);
   const [images, setImages] = useState<DbIntroImage[] | null>(null);
-  const [courses, setCourses] = useState<DbCourse[]>([]);
+  const [siteRows, setSiteRows] = useState<DbSite[] | null>(null);
   const [heroIndex, setHeroIndex] = useState(0);
   const [openSiteId, setOpenSiteId] = useState<string | null>(null);
   const [siteIndex, setSiteIndex] = useState(0);
@@ -105,7 +95,7 @@ export default function Intro() {
   useEffect(() => {
     getAboutPage().then(setAbout).catch(() => undefined);
     listIntroImages().then(setImages).catch(() => setImages([]));
-    listAllCourses().then(setCourses).catch(() => undefined);
+    listSites().then(setSiteRows).catch(() => setSiteRows([]));
   }, []);
 
   const centerImages = (images ?? []).filter((i) => !i.community_id);
@@ -116,27 +106,20 @@ export default function Intro() {
     .filter(Boolean);
   const heroCaption = centerImages[Math.min(heroIndex, centerImages.length - 1)]?.caption;
 
-  const sites: Site[] = communities.map((c) => {
+  // 所有欄位都來自 Supabase communities / site_intro_images，沒有任何寫死的據點資料
+  const sites: Site[] = (siteRows ?? []).map((c) => {
     const imgs = (images ?? []).filter((i) => i.community_id === c.id);
-    const venues = [
-      ...new Set(
-        courses
-          .filter((x) => x.community_id === c.id && x.location?.trim())
-          .map((x) => (x.location as string).trim()),
-      ),
-    ].slice(0, 3);
     return {
       id: c.id,
       name: c.name,
       images: imgs,
       description: imgs.find((i) => i.caption?.trim())?.caption?.trim() ?? "",
       address: (c.address ?? "").trim(),
-      venues,
     };
   });
   const openSite = sites.find((s) => s.id === openSiteId) ?? null;
   const openCaption = openSite?.images[Math.min(siteIndex, Math.max(openSite.images.length - 1, 0))]?.caption;
-  const showInfoPanel = Boolean(openSite && (openCaption || openSite.venues.length > 0 || openSite.address));
+  const showInfoPanel = Boolean(openSite && (openCaption || openSite.address));
 
   return (
     <div className="space-y-8">
@@ -179,7 +162,7 @@ export default function Intro() {
           <h2 className="text-3xl font-black sm:text-4xl">東山區各服務據點一覽</h2>
           <p className="mt-2 text-lg leading-8 text-muted-foreground">點選卡片，可以放大瀏覽各據點的介紹照片與說明。</p>
         </div>
-        {images === null ? (
+        {images === null || siteRows === null ? (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 3 }).map((_, i) => (
               <Skeleton key={i} className="h-80 w-full rounded-4xl" />
@@ -234,20 +217,6 @@ export default function Intro() {
                 {showInfoPanel && (
                   <aside className="min-w-0 space-y-5 rounded-3xl border border-border bg-secondary/30 p-5 md:col-span-5">
                     {openCaption && <p className="whitespace-pre-line text-xl leading-9">{openCaption}</p>}
-
-                    {openSite.venues.length > 0 && (
-                      <div>
-                        <div className="flex items-center gap-2 whitespace-nowrap text-base font-bold text-muted-foreground">
-                          <MapPin className="h-5 w-5 shrink-0 text-primary" />
-                          上課地點
-                        </div>
-                        <ul className="mt-1 space-y-1 text-xl font-black leading-snug">
-                          {openSite.venues.map((v) => (
-                            <li key={v}>{v}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
 
                     {openSite.address && (
                       <div>

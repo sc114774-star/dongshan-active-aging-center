@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import type { DbCourse, DbEvent, DbIntroImage, DbPhoto, DbQna, DbReflection } from "@/lib/types";
+import type { DbCourse, DbEvent, DbIntroImage, DbPhoto, DbQna, DbReflection, DbSite } from "@/lib/types";
 import { fallbackEvents, fallbackPhotos, fallbackReflections } from "@/lib/fallback";
 
 function hasSupabaseConfig() {
@@ -78,4 +78,16 @@ export async function listQna(): Promise<DbQna[]> {
     .order("created_at", { ascending: true });
   if (error) throw error;
   return (data ?? []) as DbQna[];
+}
+
+// 前台據點清單：每次進頁面都直接向 Supabase 讀取最新資料（名稱、地址、排序），
+// 後台新增／修改／停用據點後，前台不需要任何程式變更就會同步。
+export async function listSites(): Promise<DbSite[]> {
+  if (!hasSupabaseConfig()) return [];
+  const { data, error } = await supabase
+    .from("communities")
+    .select("id,name,slug,address,display_order,is_active")
+    .order("display_order", { ascending: true });
+  if (error) throw error;
+  return ((data ?? []) as DbSite[]).filter((c) => c.is_active !== false);
 }

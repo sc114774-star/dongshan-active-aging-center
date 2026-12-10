@@ -58,3 +58,13 @@ export type DbQna = {
   answer: string;
   display_order: number;
 };
+
+// 據點（communities 資料表）：前台介紹頁直接讀取，不做任何寫死對照
+export type DbSite = {
+  id: string;
+  name: string;
+  slug: string;
+  address: string | null;
+  display_order?: number | null;
+  is_active?: boolean | null;
+};

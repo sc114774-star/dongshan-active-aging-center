@@ -6,11 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/lib/supabase";
-import type { Community } from "@/lib/auth";
+import { useAuth, type Community } from "@/lib/auth";
 import { errMsg } from "@/lib/errors";
 
 // 總管理員專用：新增 / 改名 / 停用 / 排序據點，並可重設據點登入密碼
 export default function SitesAdmin() {
+  const { refreshCommunities } = useAuth();
   const [sites, setSites] = useState<Community[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [addresses, setAddresses] = useState<Record<string, string>>({});
@@ -26,6 +27,7 @@ export default function SitesAdmin() {
     setSites(rows);
     setNames(Object.fromEntries(rows.map((r) => [r.id, r.name])));
     setAddresses(Object.fromEntries(rows.map((r) => [r.id, r.address ?? ""])));
+    await refreshCommunities(); // 讓登入頁、下拉選單等共用資料同步
   }
   useEffect(() => {
     refresh().catch(() => toast.error("讀取據點失敗"));
@@ -44,10 +46,18 @@ export default function SitesAdmin() {
 
   async function saveAddress(s: Community) {
     const address = (addresses[s.id] ?? "").trim();
-    if (address === (s.address ?? "")) return;
-    const { error } = await supabase.from("communities").update({ address: address || null }).eq("id", s.id);
+    if (address === (s.address ?? "")) return toast.message("地址沒有變更");
+    // 加上 .select()：若因權限（RLS）沒有真的寫入任何資料列，要明確告知，而不是假裝成功
+    const { data, error } = await supabase
+      .from("communities")
+      .update({ address: address || null })
+      .eq("id", s.id)
+      .select("id");
     if (error) return fail(error);
-    toast.success(address ? "已更新地址" : "已清除地址");
+    if (!data || data.length === 0) {
+      return toast.error("儲存失敗：資料庫沒有寫入任何資料，請確認是以「總管理員」身分登入");
+    }
+    toast.success(address ? "已儲存地址，前台已同步" : "已清除地址");
     await refresh();
   }
 
@@ -115,9 +125,13 @@ export default function SitesAdmin() {
                   placeholder="據點地址（填寫後，前台會出現「開啟 Google 地圖導航」按鈕）"
                   value={addresses[s.id] ?? ""}
                   onChange={(e) => setAddresses({ ...addresses, [s.id]: e.target.value })}
+                  onKeyDown={(e) => e.key === "Enter" && saveAddress(s)}
                 />
                 <Button size="icon" variant="outline" className="rounded-full" title="儲存地址" onClick={() => saveAddress(s)}><Save className="h-4 w-4" /></Button>
               </div>
+              {(addresses[s.id] ?? "").trim() !== (s.address ?? "") && (
+                <div className="mt-1 text-xs font-bold text-destructive">地址尚未儲存，請按右側的儲存鈕</div>
+              )}
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <Badge variant={s.is_active === false ? "destructive" : "secondary"} className="rounded-full">{s.is_active === false ? "已停用" : "使用中"}</Badge>
                 <span>代碼：{s.slug}</span>

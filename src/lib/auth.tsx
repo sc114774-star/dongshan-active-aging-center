@@ -23,6 +23,8 @@ type AuthValue = {
   /** 社區帳號所屬社區 id；管理員為 null */
   myCommunityId: string | null;
   communities: Community[];
+  /** 後台修改據點後呼叫，讓下拉選單等立即拿到最新資料 */
+  refreshCommunities: () => Promise<void>;
   communityName: (id: string | null | undefined) => string;
   signIn: (target: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -47,15 +49,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  useEffect(() => {
-    supabase
+  const refreshCommunities = useCallback(async () => {
+    const { data } = await supabase
       .from("communities")
       .select("*")
-      .order("display_order", { ascending: true })
-      .then(({ data }) =>
-        setCommunities(((data ?? []) as Community[]).filter((c) => c.is_active !== false))
-      );
+      .order("display_order", { ascending: true });
+    setCommunities(((data ?? []) as Community[]).filter((c) => c.is_active !== false));
   }, []);
+
+  useEffect(() => {
+    refreshCommunities();
+  }, [refreshCommunities]);
 
   // 取得登入者的角色與所屬社區（不要在 onAuthStateChange 內直接 await 查詢，避免卡死）
   const uid = session?.user.id;
@@ -109,9 +113,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       communities,
       communityName: (id) => communities.find((c) => c.id === id)?.name ?? "",
       signIn,
+      refreshCommunities,
       signOut,
     }),
-    [sessionLoading, profileLoading, session, profile, communities, signIn, signOut],
+    [sessionLoading, profileLoading, session, profile, communities, refreshCommunities, signIn, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

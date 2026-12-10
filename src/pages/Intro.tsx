@@ -136,7 +136,7 @@ export default function Intro() {
   });
   const openSite = sites.find((s) => s.id === openSiteId) ?? null;
   const openCaption = openSite?.images[Math.min(siteIndex, Math.max(openSite.images.length - 1, 0))]?.caption;
-  const showInfoPanel = Boolean(openSite && (openSite.venues.length > 0 || openSite.address));
+  const showInfoPanel = Boolean(openSite && (openCaption || openSite.venues.length > 0 || openSite.address));
 
   return (
     <div className="space-y-8">
@@ -202,7 +202,8 @@ export default function Intro() {
       </section>
 
       <Dialog open={Boolean(openSite)} onOpenChange={(o) => !o && setOpenSiteId(null)}>
-        <DialogContent className="max-h-[94vh] max-w-5xl overflow-y-auto rounded-4xl p-4 sm:p-6">
+        {/* 注意：dialog 預設有 sm:max-w-lg，必須用 sm:max-w-4xl 才蓋得過去 */}
+        <DialogContent className="max-h-[94vh] w-full overflow-y-auto rounded-4xl p-4 sm:max-w-4xl sm:p-6">
           {openSite && (
             <>
               <DialogHeader className="pr-8 text-left">
@@ -212,58 +213,59 @@ export default function Intro() {
                 </DialogDescription>
               </DialogHeader>
 
-              <div className={cn("grid items-start gap-5", showInfoPanel && openSite.images.length > 0 && "md:grid-cols-[1.5fr_1fr]")}>
-                <div className="min-w-0 space-y-4">
+              <div className="grid items-start gap-6 md:grid-cols-12">
+                <div className={cn("min-w-0", showInfoPanel ? "md:col-span-7" : "md:col-span-12")}>
                   {openSite.images.length > 0 ? (
-                    <>
-                      <PhotoViewer
-                        images={openSite.images.map((i) => ({ src: i.image_url, alt: i.caption ?? `${openSite.name}介紹` }))}
-                        index={siteIndex}
-                        onIndexChange={setSiteIndex}
-                        enableKeys
-                        className="h-[50vh] rounded-3xl border border-border md:h-[58vh]"
-                      />
-                      {openCaption && <p className="whitespace-pre-line text-xl leading-9">{openCaption}</p>}
-                    </>
+                    <PhotoViewer
+                      images={openSite.images.map((i) => ({ src: i.image_url, alt: i.caption ?? `${openSite.name}介紹` }))}
+                      index={siteIndex}
+                      onIndexChange={setSiteIndex}
+                      fit="cover"
+                      enableKeys
+                      className="aspect-[4/3] max-h-[70vh] w-full rounded-3xl border border-border"
+                    />
                   ) : (
-                    <div className="aspect-[16/9] overflow-hidden rounded-3xl">
+                    <div className="aspect-[4/3] max-h-[70vh] overflow-hidden rounded-3xl">
                       <FallbackCover />
                     </div>
                   )}
                 </div>
 
                 {showInfoPanel && (
-                  <aside className="space-y-4 rounded-3xl border border-border bg-secondary/30 p-5 text-lg leading-8">
-                    <div className="flex items-center gap-2 text-xl font-black">
-                      <MapPin className="h-5 w-5 text-primary" />
-                      上課地點 / 地址
-                    </div>
+                  <aside className="min-w-0 space-y-5 rounded-3xl border border-border bg-secondary/30 p-5 md:col-span-5">
+                    {openCaption && <p className="whitespace-pre-line text-xl leading-9">{openCaption}</p>}
+
                     {openSite.venues.length > 0 && (
                       <div>
-                        <div className="font-bold">上課地點</div>
-                        <ul className="mt-1 space-y-1">
+                        <div className="flex items-center gap-2 whitespace-nowrap text-base font-bold text-muted-foreground">
+                          <MapPin className="h-5 w-5 shrink-0 text-primary" />
+                          上課地點
+                        </div>
+                        <ul className="mt-1 space-y-1 text-xl font-black leading-snug">
                           {openSite.venues.map((v) => (
                             <li key={v}>{v}</li>
                           ))}
                         </ul>
                       </div>
                     )}
+
                     {openSite.address && (
-                      <>
-                        <div>
-                          <div className="font-bold">地址</div>
-                          <div className="mt-1">{openSite.address}</div>
+                      <div>
+                        <div className="flex items-center gap-2 whitespace-nowrap text-base font-bold text-muted-foreground">
+                          <Landmark className="h-5 w-5 shrink-0 text-primary" />
+                          地址
                         </div>
+                        <div className="mt-1 text-xl font-black leading-snug">{openSite.address}</div>
                         <a
                           href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(openSite.address)}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full border-2 border-primary bg-background px-5 py-3 text-lg font-bold text-primary outline-none ring-ring/60 transition hover:bg-primary hover:text-primary-foreground focus-visible:ring-2"
+                          className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full border-2 border-primary bg-background px-5 py-3 text-lg font-bold text-primary outline-none ring-ring/60 transition hover:bg-primary hover:text-primary-foreground focus-visible:ring-2"
                         >
                           <Navigation className="h-5 w-5" aria-hidden />
                           開啟 Google 地圖導航
                         </a>
-                      </>
+                      </div>
                     )}
                   </aside>
                 )}

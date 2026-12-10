@@ -162,7 +162,7 @@ export default function Gallery() {
       </Card>
 
       <Dialog open={Boolean(openAlbum)} onOpenChange={(o) => !o && setOpenKey(null)}>
-        <DialogContent className="max-h-[94vh] max-w-5xl overflow-y-auto rounded-4xl p-4 sm:p-6">
+        <DialogContent className="max-h-[94vh] w-full overflow-y-auto rounded-4xl p-4 sm:max-w-5xl sm:p-6">
           {openAlbum && (
             <>
               <DialogHeader className="pr-8 text-left">

@@ -13,6 +13,7 @@ import Intro from "@/pages/Intro";
 import Gallery from "@/pages/Gallery";
 import CalendarPage from "@/pages/Calendar";
 import Reflections from "@/pages/Reflections";
+import Qna from "@/pages/Qna";
 import Admin from "@/pages/Admin";
 import QuickUpload from "@/pages/QuickUpload";
 import NotFound from "@/pages/NotFound";
@@ -31,6 +32,7 @@ function Routes() {
         <Route path="/gallery" component={Gallery} />
         <Route path="/calendar" component={CalendarPage} />
         <Route path="/reflections" component={Reflections} />
+        <Route path="/qna" component={Qna} />
         <Route path="/admin" component={Admin} />
         <Route component={NotFound} />
       </Switch>

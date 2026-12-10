@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import type { DbCourse, DbEvent, DbIntroImage, DbPhoto, DbReflection } from "@/lib/types";
+import type { DbCourse, DbEvent, DbIntroImage, DbPhoto, DbQna, DbReflection } from "@/lib/types";
 import { fallbackEvents, fallbackPhotos, fallbackReflections } from "@/lib/fallback";
 
 function hasSupabaseConfig() {
@@ -66,4 +66,16 @@ export async function getAboutPage(): Promise<{ title: string; content: string }
   if (!hasSupabaseConfig()) return null;
   const { data } = await supabase.from("about_page").select("title,content").eq("id", 1).maybeSingle();
   return data ?? null;
+}
+
+// 前台 Q&A：讀取後台「Q&A頁面」儲存在 qna 資料表的內容，依排序欄位由小到大
+export async function listQna(): Promise<DbQna[]> {
+  if (!hasSupabaseConfig()) return [];
+  const { data, error } = await supabase
+    .from("qna")
+    .select("id,question,answer,display_order")
+    .order("display_order", { ascending: true })
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as DbQna[];
 }

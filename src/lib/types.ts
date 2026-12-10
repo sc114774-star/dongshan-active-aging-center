@@ -51,3 +51,10 @@ export type DbCourse = {
   community_id: string | null;
   location?: string | null;
 };
+
+export type DbQna = {
+  id: string;
+  question: string;
+  answer: string;
+  display_order: number;
+};

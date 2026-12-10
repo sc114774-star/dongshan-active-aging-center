@@ -12,12 +12,24 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { CalendarDays, Camera, HeartHandshake, Home, Info, Menu, Sparkles } from "lucide-react";
 import logo from "@/assets/logo.png";
 
+// lucide-react 新版圖示名稱常改版，問號圖示用同風格的 SVG 以避免相容問題
+function QuestionIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+      <path d="M12 17h.01" />
+    </svg>
+  );
+}
+
 const nav = [
   { href: "/", label: "首頁", icon: Home },
   { href: "/intro", label: "介紹", icon: Info },
   { href: "/gallery", label: "花絮", icon: Camera },
   { href: "/calendar", label: "課程", icon: CalendarDays },
   { href: "/reflections", label: "心得", icon: HeartHandshake },
+  { href: "/qna", label: "Q&A", icon: QuestionIcon },
 ];
 
 function NavLinks({ onClick, mobile = false }: { onClick?: () => void; mobile?: boolean }) {
@@ -35,7 +47,7 @@ function NavLinks({ onClick, mobile = false }: { onClick?: () => void; mobile?: 
                 "rounded-full font-black transition",
                 mobile
                   ? "h-14 w-full justify-start gap-3 px-5 text-lg"
-                  : "h-12 min-w-20 gap-2 px-5 text-base",
+                  : "h-12 min-w-20 gap-2 px-4 text-base",
                 active && "shadow-sm ring-1 ring-border"
               )}
             >
